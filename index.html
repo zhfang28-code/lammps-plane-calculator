@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LAMMPS 区域、倾斜原子层与应变矩阵计算器</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=20260831-1">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261214-2">
 </head>
 <body>
   <main class="shell">
@@ -23,6 +23,7 @@
         <button class="tab" data-tab="hexa"><span>02</span>六面体</button>
         <button class="tab" data-tab="layers"><span>03</span>倾斜原子层 / 位移</button>
         <button class="tab" data-tab="strain"><span>04</span>应变矩阵 / IN 文件</button>
+        <button class="tab" data-tab="grains"><span>05</span>晶粒种子取向</button>
       </nav>
 
       <div class="workspace-main">
@@ -35,6 +36,90 @@
       </div>
       <button class="secondary launch-command-copy" type="button" data-copy="lammpsLaunchCode" data-message="launchCommandMessage">复制运行命令</button>
       <div id="launchCommandMessage" class="message error"></div>
+    </section>
+
+    <section id="grains" class="panel">
+      <nav class="section-sidebar" aria-label="晶粒种子换算步骤">
+        <button class="section-side-button active" type="button" data-section-target="grainOld" aria-current="step"><span>01</span>原种子</button>
+        <button class="section-side-button" type="button" data-section-target="grainSource"><span>02</span>导入 TXT</button>
+        <button class="section-side-button" type="button" data-section-target="grainNew"><span>03</span>新种子</button>
+        <button class="section-side-button" type="button" data-section-target="grainResult"><span>04</span>预览与下载</button>
+      </nav>
+      <div class="layout">
+        <div class="card input-card">
+          <h2>晶粒种子取向换算</h2>
+          <p class="help">填写种子 X、Y、Z 轴在同一晶体坐标系中的方向。任选两个正交方向，留空的轴按右手规则补齐。</p>
+          <details class="inline-tool">
+            <summary>取向格式与六方晶格参数</summary>
+            <div class="details-body">
+              <p class="help">三分量按正交笛卡尔向量读取，如 1 0 0 或 [100]。六方晶向用 [uvtw]，如 [1-210]。晶面法向用 (hkil)，如 (10-12)。多位指数请用空格分隔。</p>
+              <p class="help">六方坐标以 a₁ 沿 +X、a₂ 与 a₁ 成 120°、c 沿 +Z 为基准。两组取向共用下方晶格常数，默认取 Mg 的数值。</p>
+              <div class="row">
+                <div class="field"><label for="grainA">a (Å)</label><input id="grainA" type="number" min="0" step="any" value="3.21"></div>
+                <div class="field"><label for="grainC">c (Å)</label><input id="grainC" type="number" min="0" step="any" value="5.21"></div>
+              </div>
+            </div>
+          </details>
+          <fieldset id="grainOld" class="grain-frame side-nav-target">
+            <legend>原小晶粒种子取向</legend>
+            <div class="grain-axes">
+              <label>X<input id="grainOldX" value="[1-210]" placeholder="自动计算" autocomplete="off"></label>
+              <label>Y<input id="grainOldY" value="[10-10]" placeholder="自动计算" autocomplete="off"></label>
+              <label>Z<input id="grainOldZ" value="[0001]" placeholder="自动计算" autocomplete="off"></label>
+            </div>
+            <div id="grainOldInfo" class="help" aria-live="polite"></div>
+          </fieldset>
+          <div id="grainSource" class="side-nav-target">
+            <label for="grainFile">原晶粒种子 TXT</label>
+            <input id="grainFile" type="file" accept=".txt,text/plain">
+            <p class="help">导入 Atomsk 的 <code>node x y z θx θy θz</code> 文件，角度单位为度。也可直接粘贴文本。</p>
+            <textarea id="grainText" aria-label="原晶粒种子文本" spellcheck="false" placeholder="box 100 100 100&#10;node 20 30 40 10 20 30"></textarea>
+            <div id="grainFileInfo" class="help" aria-live="polite"></div>
+          </div>
+          <fieldset id="grainNew" class="grain-frame side-nav-target">
+            <legend>新小晶粒种子取向</legend>
+            <div class="field">
+              <label for="grainPreset">取向类型</label>
+              <select id="grainPreset" autocomplete="off">
+                <option value="(10-12)">类型 1 · Z 为 (10-12) 面法向</option>
+                <option value="(10-11)">类型 2 · Z 为 (10-11) 面法向</option>
+                <option value="">自定义取向</option>
+              </select>
+            </div>
+            <div class="grain-axes">
+              <label>X<input id="grainNewX" placeholder="自动计算" autocomplete="off"></label>
+              <label>Y<input id="grainNewY" value="[1-210]" placeholder="自动计算" autocomplete="off"></label>
+              <label>Z<input id="grainNewZ" placeholder="自动计算" autocomplete="off"></label>
+            </div>
+            <div id="grainNewInfo" class="help" aria-live="polite"></div>
+          </fieldset>
+          <div class="actions">
+            <button class="primary" type="button" id="grainCalculate">计算新旋转角</button>
+            <button class="secondary" type="button" id="grainReset">恢复默认取向</button>
+          </div>
+        </div>
+        <div id="grainResult" class="card result-card side-nav-target">
+          <h2>晶粒位置与旋转角</h2>
+          <p class="help">保留各晶粒的全局晶体取向和位置，换算新种子绕 X、Y、Z 的旋转角。</p>
+          <div id="grainStatus" class="message" role="status"></div>
+          <div id="grainPreview" hidden>
+            <div class="grain-scroll">
+              <table class="grain-table">
+                <thead><tr><th>晶粒</th><th>位置 X, Y, Z</th><th>原角度 (°)</th><th>新角度 (°)</th></tr></thead>
+                <tbody id="grainRows"></tbody>
+              </table>
+            </div>
+            <p class="help" id="grainCount"></p>
+          </div>
+          <div class="actions">
+            <button class="primary" type="button" id="grainDownload" disabled>下载新种子 TXT</button>
+          </div>
+          <details class="command-panel" id="grainOutputPanel" hidden>
+            <summary>新种子 TXT 预览</summary>
+            <div class="command-panel-body"><pre id="grainOutput"></pre></div>
+          </details>
+        </div>
+      </div>
     </section>
 
     <section id="strain" class="panel">
@@ -901,5 +986,6 @@
   </main>
 
   <script src="assets/js/app.js?v=20261123-2"></script>
+  <script src="assets/js/grains.js?v=20261214-2"></script>
 </body>
 </html>
