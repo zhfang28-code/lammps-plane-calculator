@@ -305,10 +305,10 @@
   const preset = $("grainPreset");
   function applyPreset() {
     if (!preset.value) return;
-    $("grainNewX").value = "";
+    // Parentheses denote a reciprocal-lattice normal. Z is derived as X × Y.
+    $("grainNewX").value = preset.value;
     $("grainNewY").value = $("grainNewY").defaultValue;
-    // Keep the parentheses so parseAxis uses the reciprocal lattice for Z.
-    $("grainNewZ").value = preset.value;
+    $("grainNewZ").value = "";
   }
   preset.addEventListener("change",() => {
     applyPreset();
